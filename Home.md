@@ -1,8 +1,8 @@
-# Natura Language Specification 0.3
+# Natura Language Specification 0.4
 ## A Descriptive Programming Language
 
-**Version:** 0.3 Draft  
-**Status:** Initial Language Specification  
+**Version:** 0.4 Draft  
+**Status:** Evolving Draft — Core Semantic Scope and Task Semantics Partially Specified  
 **Language:** English  
 **Design Philosophy:** Describe what should happen.
 
@@ -274,11 +274,11 @@ Example:
     The result is the total score divided by
     the number of scores.
 
-Task invocation:
+Task invocation must be explicit:
 
-    Calculate the average score using these scores.
+    Run the task Calculate the average score with scores: [85, 92, 76].
 
-Tasks may accept multiple inputs and return one or more results.
+A Task declaration defines an operation; it does not execute the operation. Mentioning or referencing a Task does not invoke it. Tasks may accept multiple inputs and return one or more results.
 
 ## 16. Queries
 
@@ -677,5 +677,305 @@ These are recognized design areas, not yet finalized language features.
 ---
 
 **Natura 0.3 — End of Draft Specification**
+
+*Describe the world. Define its rules. Let computation follow.*
+
+
+---
+
+# Part XII — Natura 0.4 Semantic Scope and Task Semantics
+
+**Status:** Confirmed design decisions for the 0.4 draft.  
+**Note:** This part records decisions made during the 0.4 design process. It does not claim that every surface form shown here is already part of a finalized formal grammar. Where exact syntax is still under discussion, the examples are illustrative.
+
+## 40. Semantic Scope
+
+### 40.1 Scope Principles
+
+Natura uses semantic boundaries rather than indentation alone to determine scope. Indentation remains a readability convention.
+
+The following rules govern scope boundaries:
+
+- **S-01 — Same-Level Declaration Termination:** A new declaration at the same semantic level terminates the preceding same-level structure.
+- **S-02 — Cross-Category Same-Level Termination:** The same-level termination rule applies even when the new declaration belongs to a different structural category.
+- **S-03 — Ordinary Statements Do Not Terminate Scope:** Properties, calculations, descriptions, and behavior statements do not independently terminate the current structure.
+- **S-04 — Return to Parent Scope:** When a nested structure is explicitly closed, semantic parsing returns to its parent scope.
+- **S-05 — Nested Scope Protection:** A new declaration must not cross an unclosed nested scope to terminate a parent structure. If its intended scope cannot be determined, an explicit closure is required.
+- **S-06 — Optional Explicit Closure:** Explicit end markers are an optional disambiguation mechanism for top-level structures. Top-level structures may also end implicitly.
+- **S-07 — Strict Closure Order:** Nested structures must close in last-opened, first-closed order. An outer structure cannot be closed while an inner structure remains open.
+- **S-08 — Nested Structures Require Explicit Closure:** Blank lines, ordinary statements, and new top-level or same-level declarations do not implicitly close a nested structure. An unclosed nested structure at end of file is a compilation error.
+- **S-09 — Canonical End Marker:** The canonical explicit closure form is `The [structure] ends.`, such as `The condition ends.` or `The task ends.`
+- **S-10 — Required Article in End Marker:** The canonical form requires `The`. Forms such as `Condition ends.` and `End condition.` are not accepted as canonical Natura 0.4 forms.
+- **S-11 — Top-Level Termination:** A top-level structure may end through a new same-level declaration, an explicit end marker, or the end of the source file.
+
+These rules must be interpreted together with declaration categories and parent-scope relationships. “Same level” is a semantic relationship, not merely a visual indentation comparison.
+
+### 40.2 Declaration Registry and Forms
+
+- **S-12 — Structural Declaration Registry:** The language implementation maintains a registry of structural declaration categories and their recognized forms.
+- **S-13 — Canonical Declaration Forms:** Each structural category has a canonical declaration form. Candidate forms include `Task: ...`, `Rule: ...`, `Whenever ...`, `If ...`, `For each ...`, and `Type: ...`. The complete registry and exact forms remain subject to formal grammar work.
+- **S-14 — Approved Declaration Variants:** Approved natural-language variants may map to the same semantic declaration. For example, `Task: Calculate the average` and `Create a task that calculates the average` may represent the same declaration when both forms are explicitly approved.
+- **S-15 — Natural Declaration Flexibility:** Natural-language expressions such as `I want a task to calculate the average` may be accepted only through a defined mapping mechanism. Arbitrary English prose is not automatically executable code.
+- **S-16 — AI Interpretation Authority:** AI may suggest transformations, explain candidate meanings, and detect ambiguity. AI must not independently choose an ambiguous program intention, change program behavior, or silently insert an uncertain structure into a program. Any accepted transformation must pass deterministic parsing, semantic analysis, and type checking.
+- **S-17 — Semantic Declaration Classification:** Declaration categories must be classified explicitly. An ordinary statement must not be promoted to a structural declaration merely because its wording resembles one. Ambiguous classification must be resolved by deterministic grammar and context; otherwise compilation must fail or clarification must be requested.
+- **S-18 — Independent Declaration Categories:** Different declaration categories may have different scope rules. `Type` is an independent declaration category and does not become a child structure of a `Task` merely because it appears textually inside a Task body. Types belong to the declaration-level region by default. Local type declarations, if desired, require a separately specified mechanism.
+- **S-19 — Declaration Region:** The declaration region contains declarations such as `Type`, `Entity`, `Task`, `Rule`, and `Event`. Declarations may appear in any order unless a declared dependency imposes an ordering constraint.
+- **S-20 — Multi-Pass Semantic Analysis:** The proposed semantic pipeline consists of:
+  1. Declaration discovery.
+  2. Symbol registration.
+  3. Reference resolution.
+  4. Semantic and type checking.
+  5. Generation of validated intermediate representation (IR).
+- **S-21 — Declaration Order Independence:** Declaration order does not affect program meaning when no semantic ordering dependency exists. All references must still resolve successfully.
+
+## 41. Declaration Dependencies
+
+- **S-22 — Declaration Dependencies:** Dependencies between declarations are permitted and must be represented explicitly in the compiler's dependency model.
+- **S-23 — Forward References:** Forward references are permitted. They are resolved after declaration discovery and symbol registration.
+- **S-24 — Self-Reference:** A type may refer to itself, such as a `Person` type whose `parent` property is also of type `Person`.
+- **S-25 — Mutual References:** Types may refer to one another. Mutual type references are not automatically treated as errors.
+- **S-26 — Unresolved References:** A reference to a nonexistent declaration is an error. The compiler or AI assistant must not silently invent a type or declaration to satisfy it.
+- **S-27 — Dependency Categories:** The dependency model distinguishes at least Type Reference, Entity Relationship, Task Dependency, Rule Dependency, and Initialization Dependency.
+- **S-28 — Rule Dependency Layers:** Ordinary Standard Rules must not contain circular dependencies. A future, separately specified Recursive Rules mechanism may permit selected forms of recursion. That mechanism is reserved for future design and is not implied to be implemented in 0.4.
+- **S-29 — Dependency Graph:** The compiler constructs a dependency graph for declarations and executable relationships.
+- **S-30 — Circular Rule Detection:** The compiler detects circular dependencies among ordinary Rules, reports the cycle path, and rejects the invalid dependency structure.
+- **S-31 — Deterministic Rule Evaluation:** Ordinary Rule evaluation is deterministic. Given the same program, inputs, state, and declared environment, evaluation must produce the same result. It must not depend on AI discretion, unspecified evaluation order, undeclared external state, or hidden dependencies.
+- **S-32 — Task Dependency Layers:** Ordinary Standard Tasks must not have circular execution dependencies. A future Recursive Tasks mechanism may support explicitly declared recursion conditions, termination conditions, and execution semantics. This is reserved for future design.
+- **S-33 — Task Dependency Graph:** The compiler constructs a Task dependency graph and uses it to determine execution dependencies.
+- **S-34 — Circular Task Detection:** The compiler detects circular execution dependencies among ordinary Tasks, reports the complete cycle path, and prevents generation of an executable program.
+- **S-35 — Deterministic Task Scheduling:** Task execution order is determined by dependencies and explicit execution rules. Independent Tasks may run concurrently only when concurrency does not change the program's defined observable semantics.
+
+## 42. Task Definition, Invocation, and Execution
+
+- **S-36 — Task Definition and Invocation Separation:** Defining a Task does not execute it. Task definition, invocation, and execution are distinct semantic stages.
+- **S-37 — No Implicit Invocation:** Mentioning a Task, referring to its name or result, declaring a dependency on it, or describing its purpose does not invoke it. Execution requires an explicit invocation form.
+- **S-38 — Invocation Result Identity:** An invocation produces a result identity that can be explicitly bound to a name or used by a subsequent operation. Invocation and result binding are distinct operations.
+
+Canonical illustrative example:
+
+```text
+Task: Calculate the average
+
+The input is a collection of scores.
+
+The result is the total divided by the number of scores.
+
+Run the task Calculate the average with scores: [80, 90, 100].
+
+Store the result as the average score.
+```
+
+The declaration defines the Task. The `Run` statement invokes it. The `Store` statement binds the produced result. Exact invocation grammar remains subject to formalization.
+
+## 43. Task Caching
+
+- **S-39 — Explicit Task Caching:** Task results are not cached by default. A Task may explicitly declare that its result is eligible for caching. Permission to cache does not require an implementation to cache.
+- **S-40 — Cache Validity:** A cached result may be reused only when all inputs and relevant dependencies or state are equivalent under a defined cache-validity model. Textual similarity between calls is not sufficient.
+- **S-41 — Caching Must Preserve Semantics:** Caching must not change observable program behavior or skip required side effects. Effectful Tasks are not cacheable by default unless a future specification defines safe caching semantics for the relevant effects.
+
+Illustrative declaration:
+
+```text
+Task: Calculate the average
+
+The input is a collection of scores.
+
+The result is the total divided by the number of scores.
+
+The result may be cached.
+```
+
+## 44. Task Effects
+
+- **S-42 — Task Effect Classification:** Tasks are classified as either `Pure` or `Effectful`.
+  - A Pure Task performs computation without modifying external state or interacting with external systems.
+  - An Effectful Task may modify state or interact with external systems.
+- **S-43 — Explicit Effect Declaration:** An Effectful Task must explicitly declare its effects.
+- **S-44 — Pure Task Restrictions:** A Pure Task must not modify external state, write files, send network requests or notifications, or perform other undeclared external operations.
+- **S-45 — Effectful Task Restrictions:** An Effectful Task's actual operations must remain within its declared effects.
+- **S-46 — Effect-Aware Optimization:** The compiler must account for effects before caching, parallelizing, reordering, or otherwise optimizing Task execution.
+
+### 44.1 Hybrid Effect Declarations
+
+- **S-47 — Hybrid Effect Declaration:** An Effectful Task declares both effect categories and the specific permitted operations within each category.
+- **S-48 — Effect Category Registry:** Natura maintains an extensible effect-category registry. Initial categories include File Access, Network Access, State Modification, Notifications, Process Execution, Device Access, and Database Access.
+- **S-49 — Effect Specification:** Each specific effect must map to a checkable permission or capability. For example, permission to read files from a named reports folder does not imply permission to read the entire file system.
+- **S-50 — Effect Declaration Enforcement:** Runtime enforcement rejects undeclared operations and operations outside the declared scope. An unclear effect declaration must be clarified or rejected.
+- **S-51 — Effect Propagation:** If a Task invokes another Task with effects, the caller's effect model must account for those effects. Calling another Task must not bypass effect declarations or permissions.
+
+Illustrative example:
+
+```text
+Task: Generate a report
+
+Effects:
+    File access:
+        Read files from the reports folder.
+        Create files in the reports folder.
+
+    Notifications:
+        Send a notification when the report is ready.
+```
+
+The effect categories and operation descriptions above are illustrative. Their exact permission representation and runtime enforcement model require further specification.
+
+## 45. Task Error Handling
+
+- **S-52 — Default Failure Behavior:** An unhandled error stops the current Task's remaining operations and is reported to the caller. The Task must not be represented as successful.
+- **S-53 — Explicit Recovery Strategy:** A developer may define an explicit recovery strategy using approved descriptive constructs. Recovery behavior is part of the program and must not be improvised by an AI model at runtime.
+- **S-54 — Error Propagation:** An unhandled error in a called Task propagates to its caller. The caller stops by default but may define an explicit handling strategy.
+- **S-55 — Error and Result Separation:** Successful results and errors have distinct semantic identities. An error must not be treated as a normal result unless the program explicitly defines a conversion or representation.
+- **S-56 — Recovery Determinism:** Recovery behavior must be deterministic under the same error, inputs, program, and relevant state.
+
+Illustrative example:
+
+```text
+Task: Generate a report
+
+Read the source data.
+
+If calculating the average fails
+    Return an error explaining the problem.
+Otherwise
+    Save the report.
+```
+
+This example illustrates intent only. The exact error-handling grammar, including branch closure, remains governed by the structural scope rules and future grammar formalization.
+
+## 46. Task Return Values
+
+- **S-57 — Default Single Result:** A Task returns one result by default. The result is identified by the Task's result declaration.
+- **S-58 — Named Multiple Results:** A Task may explicitly declare multiple named results. Each result is independently addressable by its declared name.
+- **S-59 — Result Identity:** Every returned result has a distinct semantic identity. Similar names do not make two results identical.
+- **S-60 — Result Availability:** Normal results become available only after successful Task completion. Failed Tasks propagate errors according to the error-handling rules.
+- **S-61 — Result Type Consistency:** Every result must have a determinable type. If control-flow paths could produce different types, explicit type declarations or deterministic type inference must resolve the difference.
+
+Illustrative example:
+
+```text
+Task: Analyze the scores
+
+The input is a collection of scores.
+
+Results:
+    The average is the total divided by the number of scores.
+    The highest score is the largest score.
+    The lowest score is the smallest score.
+```
+
+## 47. Task Parameters and Argument Binding
+
+- **S-62 — Hybrid Parameter Model:** Task invocation supports positional arguments, named arguments, or a combination of both.
+- **S-63 — Positional Arguments:** Positional arguments bind to parameters according to the parameter declaration order.
+- **S-64 — Named Arguments:** Named arguments bind by parameter name and do not depend on declaration order.
+- **S-65 — Mixed Argument Binding:** Positional and named arguments may be combined subject to deterministic binding:
+  - Positional arguments precede named arguments.
+  - A parameter cannot receive more than one argument.
+  - An argument cannot bind to an undeclared parameter.
+  - All required parameters must be supplied.
+  - Ambiguous binding is a compilation error.
+- **S-66 — Parameter Type Consistency:** Each argument must satisfy the type of its bound parameter. An ambiguous or unsafe conversion must not be invented by the AI assistant.
+
+Illustrative calls:
+
+```text
+Run Calculate the average with [80, 90, 100].
+
+Run Calculate the average with scores: [80, 90, 100].
+
+Run Generate a report with "December" and format: "PDF".
+```
+
+## 48. Default Parameter Values
+
+- **S-67 — Required Parameters by Default:** Parameters are required unless explicitly declared otherwise.
+- **S-68 — Explicit Default Values:** A parameter may declare a default value. A parameter with a default may be omitted from an invocation.
+- **S-69 — Default Value Type Consistency:** A default value must satisfy the declared or inferred parameter type.
+- **S-70 — Explicit Argument Overrides:** When an argument is supplied, it takes precedence over the parameter's default value.
+- **S-71 — Default Value Determinism:** Default values must be deterministic. They must not implicitly depend on current time, randomness, or undeclared external state.
+
+Illustrative declaration:
+
+```text
+Task: Generate a report
+
+The input includes:
+    a title
+    a format, which is PDF by default.
+```
+
+## 49. Parameter Optionality and Nullability
+
+- **S-72 — Parameter Optionality:** Whether an argument may be omitted is independent of whether its value may be empty. Parameters are required by default unless omission is explicitly permitted.
+- **S-73 — Parameter Nullability:** Whether a parameter accepts an explicit null value is independent of optionality. Parameters do not accept null by default.
+- **S-74 — Missing and Empty Distinction:** Natura distinguishes at least:
+  - `Missing`: no argument was supplied.
+  - `Null`: an argument was supplied with an explicit absence-of-value marker.
+  - `Value`: an argument was supplied with a non-null value.
+
+  These states must not be conflated. The exact canonical surface spelling for `Null` remains subject to literal and type-system specification.
+- **S-75 — Default Value Interaction:** A default value is used when an argument is missing and the parameter has a default. An explicitly supplied `Null` must not be replaced by the default; it must instead be accepted or rejected according to the parameter's nullability.
+
+Illustrative declaration:
+
+```text
+Task: Create a user profile
+
+The input includes:
+    a name, which is required.
+    a nickname, which may be omitted.
+    a biography, which may be empty.
+    a secondary email, which may be omitted and may be empty.
+```
+
+In this example, “may be empty” denotes nullability, not an empty text string. A separate distinction between null and an empty string or empty collection must be specified by the relevant types and literal rules.
+
+---
+
+# Part XIII — Open Questions for Future Specification
+
+The following topics remain unresolved and must not be treated as finalized 0.4 features:
+
+1. Collection parameter cardinality: variable length by default, fixed length, minimum and maximum element counts, and empty-collection rules.
+2. Exact canonical grammar for every structural declaration and approved natural-language variant.
+3. Formal definition of “same semantic level” and its interaction with independent declaration categories.
+4. Exact syntax and semantics for local type declarations, if supported.
+5. Formal `Missing`, `Null`, empty text, and empty collection type representations.
+6. Complete parameter declaration grammar and the interaction between optional parameters and default values.
+7. Cache keys, dependency invalidation, and cache lifetime.
+8. Full effect taxonomy, capability representation, permission inheritance, and runtime enforcement.
+9. Transaction boundaries and rollback behavior for Effectful Tasks.
+10. Exact error types, error matching, propagation, and recovery grammar.
+11. Concurrency guarantees and ordering of observable effects.
+12. Formal grammar, parser behavior, and a conformance test suite for all scope and Task rules.
+
+These questions require explicit design decisions before they can be considered normative language features.
+
+---
+
+# Appendix B — 0.4 Task Semantics Example
+
+The following example combines several confirmed 0.4 concepts. It is illustrative and does not claim to settle the still-open formal grammar.
+
+```text
+Task: Analyze the scores
+
+The input includes:
+    scores, which is a collection of numbers.
+
+The result is the average of the scores.
+
+The result may be cached.
+
+Run the task Analyze the scores with scores: [80, 90, 100].
+
+Store the result as the score analysis.
+```
+
+The Task declaration defines the operation but does not execute it. The explicit `Run` statement invokes it. The result is bound separately. Caching is permitted only because the Task explicitly allows it and only when the cache-validity rules are satisfied.
+
+---
+
+**Natura 0.4 — Draft Specification**
 
 *Describe the world. Define its rules. Let computation follow.*
