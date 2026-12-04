@@ -2,7 +2,7 @@
 ## A Descriptive Programming Language
 
 **Version:** 0.4 Draft  
-**Status:** Evolving Draft — Core Semantic Scope and Task Semantics Partially Specified  
+**Status:** Evolving Draft — Semantic Scope, Task Semantics, and Collection Semantics Partially Specified  
 **Language:** English  
 **Design Philosophy:** Describe what should happen.
 
@@ -936,7 +936,7 @@ In this example, “may be empty” denotes nullability, not an empty text strin
 
 The following topics remain unresolved and must not be treated as finalized 0.4 features:
 
-1. Collection parameter cardinality: variable length by default, fixed length, minimum and maximum element counts, and empty-collection rules.
+1. Formal collection grammar and canonical surface forms. The core collection semantics, cardinality constraints, and operation families are recorded in Part XIV; exact parser grammar and some edge-case policies remain open.
 2. Exact canonical grammar for every structural declaration and approved natural-language variant.
 3. Formal definition of “same semantic level” and its interaction with independent declaration categories.
 4. Exact syntax and semantics for local type declarations, if supported.
@@ -947,9 +947,227 @@ The following topics remain unresolved and must not be treated as finalized 0.4 
 9. Transaction boundaries and rollback behavior for Effectful Tasks.
 10. Exact error types, error matching, propagation, and recovery grammar.
 11. Concurrency guarantees and ordering of observable effects.
-12. Formal grammar, parser behavior, and a conformance test suite for all scope and Task rules.
+12. Formal grammar, parser behavior, and a conformance test suite for scope, Task, and collection rules.
+13. Exact selection semantics for `Find any`, deterministic ordering of Set-operation results, and precise empty-aggregate result types.
+14. Detailed semantics for collection mutation atomicity, lazy evaluation failure/cancellation, and resource-limit interaction.
+15. Transactional guarantees for `Before commit` Rule evaluation and cross-collection consistency.
 
 These questions require explicit design decisions before they can be considered normative language features.
+
+---
+
+
+---
+
+# Part XIV — Natura 0.4 Collection Semantics
+
+**Status:** Assistant-selected design decisions adopted as the current 0.4 design draft.  
+**Note:** The rules below record the collection model developed after the initial 0.4 specification. Examples are illustrative; exact canonical grammar, parser productions, and unresolved edge-case policies remain subject to formalization.
+
+## 50. Collection Parameters and Cardinality
+
+- **S-76 — Variable-Length Collections:** A collection parameter is variable-length by default. Unless constrained otherwise, it may contain zero, one, or more elements.
+- **S-77 — Collection Cardinality Constraints:** A collection may declare an exact element count, a minimum count, a maximum count, or a range. These constraints are independent of the element type.
+- **S-78 — Empty Collection Semantics:** An empty collection is a valid collection value unless a cardinality constraint excludes it. An empty collection is distinct from `Missing` and `Null`.
+- **S-79 — Element Type Consistency:** A collection is homogeneous by default. Every element must satisfy the declared element type. Mixed types require an explicit union or other explicitly declared element type.
+- **S-80 — Element Constraints:** A collection may impose constraints on every element. Element constraints are independent of collection cardinality constraints.
+- **S-81 — Collection Element Nullability:** Collection nullability and element nullability are independent. A collection does not accept `Null` by default, and its elements do not accept `Null` by default. Each must be explicitly declared nullable when needed.
+
+Illustrative declarations:
+
+```text
+Task: Analyze examination results
+
+The input includes:
+    scores, which is a collection of Integers
+        containing between 1 and 100 elements.
+
+Every score must be between 0 and 100.
+```
+
+A nullable element type does not make the collection itself nullable:
+
+```text
+The input is a collection of nullable Integers.
+```
+
+## 51. Collection Structure and Identity
+
+- **S-82 — Ordered Collection Default:** The ordinary collection type preserves element order. Traversal follows the collection's defined order.
+- **S-83 — Duplicate Element Policy:** Ordinary ordered collections permit duplicate elements. A `Set` does not contain duplicate elements, with uniqueness determined by the element type's equality semantics. Removing elements by a condition removes all matching elements by default unless a narrower removal target is specified.
+- **S-84 — Nested Collections:** Collections may contain other collections. Nesting depth is not fixed by the language, but remains subject to type checking and runtime resource limits.
+- **S-85 — Homogeneous Collection Default:** Collection elements must share the declared element type. A collection that permits multiple types must declare the permitted union or common type explicitly.
+- **S-86 — Deterministic Set Iteration:** Set equality is independent of element order and Set elements are unique. For deterministic traversal, the current design preserves first-insertion order. Removing and then re-adding an element places it at the end of that iteration order.
+
+Illustrative values:
+
+```text
+The scores are [80, 90, 80, 100].
+
+The unique scores are a Set of [80, 90, 80, 100].
+
+The class scores are:
+    [80, 90, 85]
+    [76, 88, 92]
+    [95, 91, 87]
+```
+
+The Set's equality semantics do not depend on order, even though its deterministic traversal uses first-insertion order.
+
+## 52. Basic Collection Operations
+
+- **S-87 — Adding Elements:** Adding an element to an ordered collection places it at the end by default. Set insertion preserves uniqueness.
+- **S-88 — Removing Elements:** Removal may identify an element directly or use a predicate. Predicate-based removal removes every matching element by default.
+- **S-89 — Replacing Elements:** Replacement must identify its target by an unambiguous element identity, index, or predicate with a defined selection rule. An ambiguous target is an error.
+- **S-90 — Filtering:** Filtering produces a new collection by default and does not mutate the source collection.
+- **S-91 — Finding:** Collection queries distinguish `Find all`, `Find the first`, `Find any`, and `Find none`. `Find all` returns all matching elements; `Find the first` returns the first matching element in the collection's traversal order; `Find any` requests one matching element without promising which matching element is selected; `Find none` checks that no matching element exists. The exact selection policy for `Find any` must be formalized so that it does not violate deterministic execution.
+- **S-92 — Membership:** Membership checks whether an element belongs to a collection and returns a Boolean result.
+
+Illustrative operations:
+
+```text
+Add 95 to the scores.
+
+Remove every score below 60 from the scores.
+
+Replace the first score with 100.
+
+Store all scores above 90 as excellent scores.
+
+Check whether 95 is in the scores.
+```
+
+## 53. Transformation, Ordering, and Set Operations
+
+- **S-93 — Mapping:** Mapping applies a transformation to each element and produces a new collection. The source collection remains unchanged.
+- **S-94 — Transformation Type:** The resulting collection's element type is determined by the transformation expression and must be statically or otherwise deterministically established.
+- **S-95 — Sorting:** Sorting produces a new ordered collection by default. Ascending and descending order are supported. Elements with equal sort keys retain their original relative order.
+- **S-96 — Combining Collections:** Combining ordered collections preserves the order of the first collection followed by the order of the second collection.
+- **S-97 — Set Operations:** Sets support union, intersection, and difference. These operations follow Set equality semantics. The deterministic traversal order of their resulting Sets remains subject to formal specification.
+
+Illustrative expressions:
+
+```text
+Create a collection containing twice each score.
+
+Sort the scores from lowest to highest.
+
+Combine the scores from Class A and Class B.
+
+Find the students who belong to both Class A and Class B.
+```
+
+## 54. Aggregation
+
+- **S-98 — Aggregation:** Collections support `Count`, `Sum`, `Average`, `Minimum`, `Maximum`, and logical aggregation operations such as `Any` and `All`. Each operation has a defined input and result type. An operation whose mathematical or logical result is undefined for an empty collection must produce an explicit error or an explicitly typed no-value result; it must not silently substitute an arbitrary value such as zero. Exact empty-aggregate result types remain subject to formalization.
+
+## 55. Mutation and Determinism
+
+- **S-99 — Non-Mutating Operations by Default:** Collection transformations, filtering, mapping, sorting, and other result-producing operations create new collections by default.
+- **S-100 — Explicit Mutation:** Mutating a collection must be expressed as an explicit operation. Mutation is not inferred merely because an expression mentions a collection.
+- **S-101 — Deterministic Collection Operations:** Given the same program, input values, relevant state, and execution environment, collection operations must produce the same observable result. Any operation whose selection or ordering policy is not yet fully specified must be resolved before it is treated as a fully normative feature.
+
+## 56. Advanced Collection Evaluation
+
+- **S-102 — Composable Collection Expressions:** Multiple collection operations may be composed into one expression. The compiler must resolve the operation sequence and its types deterministically.
+- **S-103 — Expression Equivalence:** A composed collection expression and an equivalent sequence of intermediate operations must produce the same observable result, provided their operation order and semantics are identical.
+- **S-104 — Eager Evaluation:** Ordinary collection expressions use eager evaluation by default.
+- **S-105 — Explicit Lazy Evaluation:** Lazy evaluation must be explicitly requested. A lazy collection represents a deferred computation rather than an already materialized collection.
+- **S-106 — Lazy Evaluation Semantics:** Lazy collection computations are pure by default. They must not repeat undeclared side effects, and their replay behavior and dependencies must be defined.
+- **S-107 — Explicit Infinite Collections:** Infinite collections may be declared explicitly. They must be represented lazily and must not be eagerly materialized in full.
+- **S-108 — Finite Consumption of Infinite Collections:** An infinite collection may be consumed through operations with a finite bound, such as taking the first 100 elements.
+- **S-109 — Termination Requirements:** An operation that requires exhausting an infinite collection is not guaranteed to terminate. The runtime must support execution limits and cancellation, and the compiler may warn when non-termination is evident.
+- **S-110 — Explicit Parallel Processing:** Parallel collection processing must be requested explicitly. It is an execution strategy and must not change the logical result.
+- **S-111 — Parallel Determinism:** Parallel processing of an ordered collection must preserve its defined result order, regardless of the order in which individual computations finish.
+- **S-112 — Parallel Effect Restrictions:** Pure computations may be parallelized under the declared rules. Effectful operations require explicit concurrency-safety semantics and must not be assumed safe merely because parallel execution was requested.
+- **S-113 — Lazy Collection Replayability:** A lazy collection is replayable by default. Repeated traversal must produce the same logical sequence. Pure computations may be recomputed; implementations may cache intermediate values when doing so does not change observable semantics.
+- **S-114 — Collection Materialization:** A lazy collection may be explicitly materialized into an eager collection. Materializing an infinite collection requires a finite bound. Materialization is subject to runtime resource limits.
+- **S-115 — Collection Resource Limits:** Collection processing is subject to runtime limits, including element count, memory use, computation time, and nesting depth. Exceeding a limit must produce an explicit failure rather than silently returning an incomplete result.
+- **S-116 — Collection Cancellation:** Collection computations may be explicitly cancelled. Cancellation must not present partial output as a complete result. Already-performed external effects are not automatically rolled back by cancellation.
+
+Illustrative expressions:
+
+```text
+The passing scores are:
+    all scores above 60,
+    sorted from highest to lowest.
+
+The passing scores are a lazy collection
+    containing all scores above 60.
+
+The natural numbers are an infinite collection
+    beginning at 1,
+    increasing by 1.
+
+Take the first 100 natural numbers.
+
+Process each score in parallel
+    by calculating its square.
+
+Materialize the first 100 passing scores
+    as a collection.
+```
+
+## 57. Collections and Tasks
+
+- **S-117 — Collection Task Parameters:** Tasks may accept collection parameters. The parameter's element type, cardinality, nullability, and element constraints apply to the supplied collection.
+- **S-118 — Collection Task Results:** Tasks may return collections. The result must have a determinable collection type and element type.
+- **S-119 — Immutable Value Semantics:** A collection passed to a Task has immutable value semantics by default. The Task observes the logical input value and cannot mutate the caller's collection through that parameter. Implementations may use sharing or copy-on-write if observable behavior remains equivalent.
+- **S-120 — Collection Result Validation:** A returned collection must satisfy its declared type, cardinality, nullability, and element constraints before it is accepted as a successful result.
+- **S-121 — Empty Collection Results:** An empty collection is a valid Task result unless the result's declared cardinality constraint excludes it. Empty collection, `Null`, and Task failure remain distinct.
+- **S-122 — Lazy Collection Results:** A Task may return a lazy collection only when this is explicitly declared. Lazy results are restricted to pure computation by default.
+- **S-123 — Lazy Result Lifetime:** A lazy result's dependencies must remain valid for the entire period in which the result may be used. It must not silently depend on expired local values, temporary resources, or undeclared external access.
+- **S-124 — Collection Forwarding:** Passing a collection from one Task to another preserves its type, element type, cardinality constraints, nullability, and ordering semantics.
+- **S-125 — No Implicit Flattening:** Nested collections preserve their nesting structure when passed between Tasks. Flattening requires an explicit operation.
+- **S-126 — Task-Based Collection Mapping:** A Task may be applied to each element of a collection. The resulting collection preserves the input order, and its element type is determined by the Task result type. If any element-level invocation fails, the overall mapping operation fails by default; failed elements must not be silently discarded.
+- **S-127 — Parallel Task Mapping:** A pure Task may be applied to collection elements in parallel when explicitly requested. The resulting collection must preserve the same logical order and result semantics as sequential mapping. Effectful Tasks require separately defined concurrency-safety rules.
+
+Illustrative example:
+
+```text
+Task: Calculate square
+
+The input is an Integer.
+
+The result is the input multiplied by itself.
+
+Apply Calculate square to each number in [2, 3, 4].
+```
+
+The result is `[4, 9, 16]`. A parallel invocation must produce the same ordered result.
+
+## 58. Collections and Rules
+
+- **S-128 — Collection Constraints in Rules:** Rules may refer to collections and impose deterministic constraints on their elements or structure. A Rule evaluates a condition; it does not modify the collection.
+- **S-129 — Universal Quantification:** `Every` expresses that all elements in a collection satisfy a condition.
+- **S-130 — Existential Quantification:** `At least one` expresses that one or more elements satisfy a condition.
+- **S-131 — Negative Quantification:** `No` expresses that no elements satisfy a condition.
+- **S-132 — Quantification over Empty Collections:** Under standard logical semantics, `Every` over an empty collection is true; `At least one` is false; and `No` is true. A separate cardinality constraint is required when the collection must be non-empty.
+- **S-133 — Rule Evaluation Snapshot:** Each Rule evaluation observes one consistent data-state snapshot. Changes occurring during evaluation do not alter that evaluation's snapshot. A later evaluation may observe a later state.
+- **S-134 — Rule Re-evaluation:** Rules support three evaluation modes: `On demand`, `On change`, and `Before commit`. `On demand` is the default. `On change` reevaluates when relevant dependencies change. `Before commit` validates relevant constraints before a data change is committed.
+- **S-135 — Cross-Collection Constraints:** Rules may express deterministic relationships between collections, including membership, cardinality, correspondence, containment, and equality.
+- **S-136 — Pure Rule Evaluation:** Rule evaluation is pure. A Rule cannot directly mutate collections, perform external effects, or invoke an Effectful Task. A separate Task must perform any required repair or action.
+- **S-137 — Rule Violation Handling:** A failed Rule evaluation produces an explicit violation result. In `On demand` mode, the result is reported to the caller. In `On change` mode, the Rule's status is updated and the violation is reported. In `Before commit` mode, the proposed change is rejected if the Rule is not satisfied.
+
+Illustrative rules:
+
+```text
+Rule: Valid examination scores
+
+Every score in scores must be between 0 and 100.
+
+Evaluate before commit.
+```
+
+```text
+Rule: Matching student records
+
+Every student in enrolled students must exist in registered students.
+
+Every student in registered students must exist in enrolled students.
+```
+
+A Rule remains a declarative constraint. It does not automatically repair invalid data.
 
 ---
 
